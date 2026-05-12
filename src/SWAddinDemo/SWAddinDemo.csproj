@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')" />
+
+  <PropertyGroup>
+    <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
+    <Platform Condition=" '$(Platform)' == '' ">x64</Platform>
+    <ProjectGuid>{A1B2C3D4-E5F6-7890-ABCD-EF1234567890}</ProjectGuid>
+    <OutputType>Library</OutputType>
+    <AppDesignerFolder>Properties</AppDesignerFolder>
+    <RootNamespace>SWAddinDemo</RootNamespace>
+    <AssemblyName>SWAddinDemo</AssemblyName>
+    <TargetFrameworkVersion>v4.8</TargetFrameworkVersion>
+    <FileAlignment>512</FileAlignment>
+    <Deterministic>true</Deterministic>
+
+    <!-- COM Interop -->
+    <!-- RegisterForComInterop is disabled because dotnet build (SDK-style) doesn't support it.
+         Use regasm.exe /codebase to register the DLL as a COM component. -->
+    <RegisterForComInterop>false</RegisterForComInterop>
+    <ComVisible>true</ComVisible>
+    <GenerateComInteropAssembly>false</GenerateComInteropAssembly>
+
+    <!-- Platform -->
+    <PlatformTarget>x64</PlatformTarget>
+    <Prefer32Bit>false</Prefer32Bit>
+
+    <!-- Output -->
+    <OutputPath>..\..\bin\$(Configuration)\</OutputPath>
+    <DocumentationFile></DocumentationFile>
+    <NoWarn>CS1591</NoWarn>
+
+    <!-- Signing (optional, for GAC) -->
+    <SignAssembly>false</SignAssembly>
+  </PropertyGroup>
+
+  <!-- Debug Configuration -->
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|x64' ">
+    <DebugSymbols>true</DebugSymbols>
+    <DebugType>full</DebugType>
+    <Optimize>false</Optimize>
+    <DefineConstants>DEBUG;TRACE</DefineConstants>
+    <ErrorReport>prompt</ErrorReport>
+    <WarningLevel>4</WarningLevel>
+  </PropertyGroup>
+
+  <!-- Release Configuration -->
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|x64' ">
+    <DebugType>pdbonly</DebugType>
+    <Optimize>true</Optimize>
+    <DefineConstants>TRACE</DefineConstants>
+    <ErrorReport>prompt</ErrorReport>
+    <WarningLevel>4</WarningLevel>
+  </PropertyGroup>
+
+  <!-- Assembly References -->
+  <ItemGroup>
+    <Reference Include="System" />
+    <Reference Include="System.Core" />
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Drawing" />
+    <Reference Include="Microsoft.CSharp" />
+
+    <!-- SolidWorks Interop DLLs - from local SolidWorks 2022 installation -->
+    <!-- Private=false: runtime COM objects are provided by SolidWorks, do not copy to output -->
+    <Reference Include="SolidWorks.Interop.sldworks">
+      <HintPath>E:\SW2022\SOLIDWORKS\api\redist\SolidWorks.Interop.sldworks.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="SolidWorks.Interop.swconst">
+      <HintPath>E:\SW2022\SOLIDWORKS\api\redist\SolidWorks.Interop.swconst.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="SolidWorks.Interop.swpublished">
+      <HintPath>E:\SW2022\SOLIDWORKS\api\redist\SolidWorks.Interop.swpublished.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+  <!-- Source Files -->
+  <ItemGroup>
+    <Compile Include="Properties\AssemblyInfo.cs" />
+    <Compile Include="Core\SwAddin.cs" />
+    <Compile Include="Commands\CommandManagerSetup.cs" />
+    <Compile Include="Commands\TabManager.cs" />
+    <Compile Include="Commands\SampleCommand.cs" />
+    <Compile Include="Utils\Logger.cs" />
+  </ItemGroup>
+
+  <!-- Resources -->
+  <ItemGroup>
+    <None Include="Resources\Icons\*" />
+  </ItemGroup>
+
+  <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+</Project>
