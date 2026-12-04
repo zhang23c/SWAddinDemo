@@ -47,6 +47,9 @@ if exist "%DLL_PATH%" (
     echo.
 )
 
+REM Remove the SolidWorks Add-ins registration key
+reg delete "HKLM\SOFTWARE\SolidWorks\Addins\{5FBE0ABE-5E00-4726-8B8D-1B181558A93C}" /f >nul 2>&1
+
 if %errorLevel% equ 0 (
     echo.
     echo ============================================================
