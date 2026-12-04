@@ -14,6 +14,9 @@
     <FileAlignment>512</FileAlignment>
     <Deterministic>true</Deterministic>
 
+    <!-- SolidWorks 安装目录：可用 /p:SolidWorksInstallDir="..." 覆盖，默认回退到本机 SW2022 -->
+    <SolidWorksInstallDir Condition=" '$(SolidWorksInstallDir)' == '' ">E:\SW2022\SOLIDWORKS</SolidWorksInstallDir>
+
     <!-- COM Interop -->
     <!-- RegisterForComInterop is disabled because dotnet build (SDK-style) doesn't support it.
          Use regasm.exe /codebase to register the DLL as a COM component. -->
@@ -62,18 +65,21 @@
     <Reference Include="Microsoft.CSharp" />
 
     <!-- SolidWorks Interop DLLs - from local SolidWorks 2022 installation -->
-    <!-- Private=false: runtime COM objects are provided by SolidWorks, do not copy to output -->
+    <!-- Private=true: copy interop DLLs to output directory to avoid GAC old version priority -->
     <Reference Include="SolidWorks.Interop.sldworks">
-      <HintPath>E:\SW2022\SOLIDWORKS\api\redist\SolidWorks.Interop.sldworks.dll</HintPath>
-      <Private>false</Private>
+      <HintPath>$(SolidWorksInstallDir)\api\redist\SolidWorks.Interop.sldworks.dll</HintPath>
+      <Private>true</Private>
+      <EmbedInteropTypes>false</EmbedInteropTypes>
     </Reference>
     <Reference Include="SolidWorks.Interop.swconst">
-      <HintPath>E:\SW2022\SOLIDWORKS\api\redist\SolidWorks.Interop.swconst.dll</HintPath>
-      <Private>false</Private>
+      <HintPath>$(SolidWorksInstallDir)\api\redist\SolidWorks.Interop.swconst.dll</HintPath>
+      <Private>true</Private>
+      <EmbedInteropTypes>false</EmbedInteropTypes>
     </Reference>
     <Reference Include="SolidWorks.Interop.swpublished">
-      <HintPath>E:\SW2022\SOLIDWORKS\api\redist\SolidWorks.Interop.swpublished.dll</HintPath>
-      <Private>false</Private>
+      <HintPath>$(SolidWorksInstallDir)\api\redist\SolidWorks.Interop.swpublished.dll</HintPath>
+      <Private>true</Private>
+      <EmbedInteropTypes>false</EmbedInteropTypes>
     </Reference>
   </ItemGroup>
 
