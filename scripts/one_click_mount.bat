@@ -67,7 +67,14 @@ if %errorLevel% neq 0 (
 echo   COM registered.
 echo.
 
-echo [4/4] Launching SolidWorks...
+echo [4/5] Writing SolidWorks Add-ins registry keys...
+reg add "HKLM\SOFTWARE\SolidWorks\Addins\{5FBE0ABE-5E00-4726-8B8D-1B181558A93C}" /ve /t REG_DWORD /d 0 /f >nul
+reg add "HKLM\SOFTWARE\SolidWorks\Addins\{5FBE0ABE-5E00-4726-8B8D-1B181558A93C}" /v "Description" /t REG_SZ /d "SWAddinDemo" /f >nul
+reg add "HKLM\SOFTWARE\SolidWorks\Addins\{5FBE0ABE-5E00-4726-8B8D-1B181558A93C}" /v "Title" /t REG_SZ /d "AI Plugin Demo" /f >nul
+echo   Registry keys written.
+echo.
+
+echo [5/5] Launching SolidWorks...
 tasklist /fi "imagename eq SLDWORKS.exe" 2>nul | find /i "SLDWORKS.exe" >nul
 if %errorLevel% equ 0 (
     echo   SolidWorks already running.
