@@ -252,17 +252,23 @@ _cmdGroup.LargeIconList = largeIconPath;
 
 ### 4.6 添加按钮（AddCommandItem2）
 
+⚠️ **官方签名（SW2022，9 参数）**：
+`AddCommandItem2(Name, Position, HintString, ToolTip, ImageListIndex, CallbackFunction, EnableMethod, UserID, MenuTBOption)`
+
 ```csharp
 int cmdIndex = _cmdGroup.AddCommandItem2(
-    "Button Name",            // Name：按钮显示文字
-    0,                        // UserID：按钮在组内的索引（0-based）
-    "Tooltip text",           // Tooltip：鼠标悬停提示
-    "Hint text",              // Hint：状态栏提示
-    0,                        // ImageIndex：图标索引（⚠️ 不能是 -1，否则不显示）
-    "OnClick",                // Callback：回调方法名（⚠️ 只写方法名，不要加类名前缀）
-    "",                       // EnableMethod：启用判断方法（空=始终启用）
-    (int)(swCommandItemType_e.swToolbarItem | swCommandItemType_e.swMenuItem),
-    0);                       // MenuPosition：菜单位置
+    "Button Name",            // 1 Name：按钮显示文字
+    0,                        // 2 Position：组内位置（0=开头，-1=末尾）
+    "Hint text",              // 3 HintString：状态栏提示
+    "Tooltip text",           // 4 ToolTip：鼠标悬停提示
+    0,                        // 5 ImageListIndex：图标索引（⚠️ 不能是 -1）
+    "OnClick",                // 6 CallbackFunction：纯方法名，不加类名前缀
+    "",                       // 7 EnableMethod：空=始终启用
+    0,                        // 8 UserID：自定义 ID，不用就传 0（⚠️ 不是按钮类型）
+    (int)(swCommandItemType_e.swToolbarItem | swCommandItemType_e.swMenuItem));  // 9 MenuTBOption：按钮类型
+
+// 返回值 cmdIndex 是组内索引，get_CommandID 接收的是它，不是 UserID
+int commandId = _cmdGroup.get_CommandID(cmdIndex);
 ```
 
 **⚠️ Callback 方法的要求**：
@@ -287,7 +293,9 @@ bool result = _cmdGroup.Activate();
 
 ```csharp
 // SW 内部会重新分配 CommandID，必须用 get_CommandID 获取实际值
-int commandId = _cmdGroup.get_CommandID(0);  // 0 = 按钮的 UserID
+// 参数是 AddCommandItem2 的返回值（组内索引），不是 UserID
+int itemIndex = _cmdGroup.AddCommandItem2(...);
+int commandId = _cmdGroup.get_CommandID(itemIndex);
 ```
 
 ### 4.9 创建 CommandTab（选项卡）
@@ -771,32 +779,28 @@ public class SwAddin : ISwAddin
 
 ⚠️ `err=1` 时 `CreateCommandGroup2` **仍会返回一个非 null 的 ICommandGroup 对象**，但后续 `Activate()` 会抛 `AccessViolationException`。所以必须检查 `err` 值，不能只判 null。
 
-### 12.2 `AddCommandItem2` 参数签名因 SW 版本而异
+### 12.2 `AddCommandItem2` 参数签名（SW2022：9 参数）
 
-原文档示例使用 **10 参数**版本（含 `MenuPosition`）：
-
-```csharp
-// 文档示例（10 参数）
-int cmdIndex = _cmdGroup.AddCommandItem2(
-    "Name", 0, "Tooltip", "Hint", 0,
-    "Callback", "",
-    (int)(swCommandItemType_e.swToolbarItem | swCommandItemType_e.swMenuItem),
-    0,       // MenuPosition
-    0);      // UserID
-```
-
-但 **SW2022 的 COM 接口实际提供的是 9 参数**版本（无 `MenuPosition`）：
+官方签名与参数含义：
 
 ```csharp
-// SW2022 实际可用（9 参数）
 int cmdIndex = _cmdGroup.AddCommandItem2(
-    "Name", 0, "Tooltip", "Hint", 0,
-    "Callback", "",
-    (int)(swCommandItemType_e.swToolbarItem | swCommandItemType_e.swMenuItem),
-    0);      // UserID
+    "Name",          // 1 Name
+    0,               // 2 Position：组内位置
+    "Hint text",     // 3 HintString：状态栏提示
+    "Tooltip text",  // 4 ToolTip：悬停提示
+    0,               // 5 ImageListIndex：图标索引（不能用 -1 配 toolbar item）
+    "Callback",      // 6 CallbackFunction
+    "",              // 7 EnableMethod
+    0,               // 8 UserID：自定义 ID，不用传 0
+    (int)(swCommandItemType_e.swToolbarItem | swCommandItemType_e.swMenuItem));  // 9 MenuTBOption
+
+int commandId = _cmdGroup.get_CommandID(cmdIndex);  // 用返回值，不是 UserID
 ```
 
-⚠️ 如果编译报"没有重载采用 10 个参数"，说明你的 SW 版本只提供 9 参数版本，去掉 `MenuPosition` 参数即可。
+⚠️ **易错点**：第 8 位是 `UserID`，第 9 位才是 `swCommandItemType_e` 按钮类型（`swMenuItem=1`、`swToolbarItem=2`、组合=3）。把按钮类型写到第 8 位、第 9 位传 0，是常见错误。
+
+⚠️ 早前文档把第 2 位说成 `UserID`、第 8 位说成按钮类型、第 9 位说成 `MenuPosition`——这些描述均与官方签名不符，已按 SW2022 API Help 更正。如果编译报"没有重载采用 10 个参数"，说明该 SW 版本只提供 9 参数版本。
 
 ### 12.3 `RemoveCommandTab` 的强转要求（补充细节）
 
