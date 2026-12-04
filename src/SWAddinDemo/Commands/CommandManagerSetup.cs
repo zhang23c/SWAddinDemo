@@ -104,11 +104,15 @@ namespace SWAddinDemo.Commands
             }
         }
 
-        private void SetupIcons()
+        private bool SetupIcons()
         {
             try
             {
-                string tempDir = Path.Combine(Path.GetTempPath(), "SWAddinDemo_Icons");
+                // 用 GUID 隔离临时目录，避免多个插件实例互相覆盖图标文件。
+                string tempDir = Path.Combine(
+                    Path.GetTempPath(),
+                    "SWAddinDemo_Icons_" + Guid.NewGuid().ToString("N"));
+
                 Directory.CreateDirectory(tempDir);
 
                 _smallIconPath = Path.Combine(tempDir, "icons_small.bmp");
@@ -117,14 +121,22 @@ namespace SWAddinDemo.Commands
                 CreateIconStrip(_smallIconPath, 16, 16, Color.SteelBlue);
                 CreateIconStrip(_largeIconPath, 24, 24, Color.SteelBlue);
 
+                if (!File.Exists(_smallIconPath) || !File.Exists(_largeIconPath))
+                {
+                    Logger.LogError("Icon files were not generated");
+                    return false;
+                }
+
                 _cmdGroup.SmallIconList = _smallIconPath;
                 _cmdGroup.LargeIconList = _largeIconPath;
 
                 Logger.Log($"Icons set: small={_smallIconPath}, large={_largeIconPath}");
+                return true;
             }
             catch (Exception ex)
             {
                 Logger.LogError("SetupIcons failed", ex);
+                return false;
             }
         }
 
@@ -159,12 +171,13 @@ namespace SWAddinDemo.Commands
         {
             try
             {
-                _cmdMgr.RemoveCommandGroup2(CommandGroupId, true);
-                Logger.Log($"Removed existing CommandGroup: {CommandGroupId}");
+                int removeResult = _cmdMgr.RemoveCommandGroup2(CommandGroupId, true);
+                Logger.Log($"RemoveCommandGroup2({CommandGroupId}) result={removeResult}");
             }
-            catch
+            catch (Exception ex)
             {
-                // Group doesn't exist, nothing to remove
+                // Group 不存在时也会抛异常，记录但不中断初始化。
+                Logger.Log($"RemoveExistingGroup: {ex.Message}");
             }
         }
 
@@ -178,8 +191,8 @@ namespace SWAddinDemo.Commands
                     oldTab = _cmdMgr.GetCommandTab(docType, TabTitle);
                     if (oldTab != null)
                     {
-                        _cmdMgr.RemoveCommandTab((CommandTab)oldTab);
-                        Logger.Log($"Removed existing tab '{TabTitle}' for docType={docType}");
+                        bool removed = _cmdMgr.RemoveCommandTab((CommandTab)oldTab);
+                        Logger.Log($"Removed existing tab '{TabTitle}' for docType={docType}: result={removed}");
                     }
                 }
                 catch (Exception ex)
@@ -208,10 +221,22 @@ namespace SWAddinDemo.Commands
                     return false;
                 }
 
+                // 某些错误码下返回非 null 对象，但后续 Activate 会抛异常。
+                Logger.Log($"CreateCommandGroup2: err={err}");
+                if (err != 0)
+                {
+                    Logger.LogError($"CreateCommandGroup2 reported error code {err}");
+                    return false;
+                }
+
                 _cmdGroup.HasToolbar = true;
                 _cmdGroup.HasMenu = true;
 
-                SetupIcons();
+                if (!SetupIcons())
+                {
+                    Logger.LogError("Icon setup failed");
+                    return false;
+                }
 
                 Logger.Log($"CommandGroup created: Name={_cmdGroup.Name}");
                 return true;
