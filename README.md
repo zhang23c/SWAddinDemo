@@ -1,241 +1,192 @@
-# SWAddinDemo - SolidWorks Add-in Demo
+# SWAddinDemo — SolidWorks 插件开发脚手架
 
-A minimal, production-quality SolidWorks COM Add-in that demonstrates CommandManager Tab integration.
+SWAddinDemo 是一个 SolidWorks COM 插件示例，用来演示如何在 CommandManager 中创建选项卡、添加按钮、响应点击，并完成插件注册与加载。它在零件、装配体、工程图三种文档环境中都能工作，可作为开发实际功能插件的起点。
 
-## Features
+## 功能
 
-- Proper COM Add-in registration and lifecycle management
-- Creates an "AI Plugin Demo" tab in the SolidWorks CommandManager
-- Adds a "Test Button" that shows a MessageBox when clicked
-- Supports Part, Assembly, and Drawing document types
-- Includes logging for debugging
-- Clean resource disposal
+- 标准 COM 插件注册与生命周期管理
+- 在 CommandManager 中创建名为 `AI Plugin Demo` 的选项卡
+- 一个测试按钮，点击后弹出消息框
+- 自动生成按钮图标（16×16 和 24×24 像素的 BMP 条带）
+- 文件日志，输出到 `%ProgramData%\SWAddinDemo\log.txt`
+- 一键挂载脚本：编译、注册、启动 SolidWorks
+- 卸载时清理 COM 注册和 SolidWorks 插件注册表项
 
-## Project Structure
+## 环境要求
+
+| 项目 | 要求 |
+|---|---|
+| 操作系统 | Windows 10 或 Windows 11 |
+| 运行时 | .NET Framework 4.8 |
+| SolidWorks | 2019 及以上版本；开发环境为 SW2022 |
+| 构建工具 | Visual Studio 2019/2022，或 .NET SDK |
+| 权限 | 注册 COM 组件需要管理员权限 |
+
+## 项目结构
 
 ```
 SWAddinDemo/
-├── SWAddinDemo.sln                    # Visual Studio solution
-├── README.md                          # This file
+├── SWAddinDemo.sln
+├── README.md
 ├── src/SWAddinDemo/
-│   ├── SWAddinDemo.csproj             # Project file (.NET Framework 4.8, x64)
-│   ├── Properties/
-│   │   └── AssemblyInfo.cs            # COM metadata and assembly info
-│   ├── Core/
-│   │   ├── ISwAddin.cs                # COM interface (matches SolidWorks ISwAddin)
-│   │   └── SwAddin.cs                 # Main entry point - lifecycle management
+│   ├── SWAddinDemo.csproj                 # 项目配置，含 SolidWorksInstallDir 变量
+│   ├── Core/SwAddin.cs                    # 插件入口，实现 ISwAddin 接口
 │   ├── Commands/
-│   │   ├── CommandManagerSetup.cs     # ICommandGroup creation and activation
-│   │   ├── TabManager.cs             # ICommandTab/ICommandTabBox creation
-│   │   └── SampleCommand.cs          # Button click callback handler
-│   ├── Utils/
-│   │   └── Logger.cs                  # File logger (%ProgramData%\SWAddinDemo\log.txt)
-│   └── Resources/
-│       └── Icons/                     # (placeholder for button icons)
+│   │   ├── CommandManagerSetup.cs         # 命令组创建、图标生成、选项卡管理
+│   │   ├── TabManager.cs                  # 选项卡与按钮分组的创建、COM 释放
+│   │   └── SampleCommand.cs               # 按钮点击回调
+│   ├── Utils/Logger.cs                    # 文件日志
+│   └── Properties/AssemblyInfo.cs         # COM 元数据
 ├── scripts/
-│   ├── register.bat                   # COM registration (run as Admin)
-│   ├── unregister.bat                 # COM unregistration (run as Admin)
-│   └── debug-launch.bat              # Build + register + launch SolidWorks
-└── lib/                               # SolidWorks Interop DLLs
-    ├── SolidWorks.Interop.sldworks.dll
-    ├── SolidWorks.Interop.swconst.dll
-    └── SolidWorks.Interop.swpublished.dll
+│   ├── one_click_mount.bat                # 编译 → 注册 → 启动 SolidWorks
+│   ├── one_click_uninstall.bat            # 反注册 → 删注册表 → 清日志
+│   ├── register.bat                       # 仅注册 COM 组件
+│   └── unregister.bat                     # 仅反注册 COM 组件
+├── lib/                                   # SolidWorks Interop DLL 备份
+└── docs/
+    └── SolidWorks插件CommandTab开发指南.md  # API 签名、踩坑记录与完整模板
 ```
 
-## Prerequisites
+## 快速开始
 
-- Windows 10/11
-- .NET Framework 4.8 (usually pre-installed on Windows 10 1903+)
-- SolidWorks 2019 or later
-- Visual Studio 2019/2022 (for building)
-- Administrator privileges (for COM registration)
+### 方式一：一键挂载
 
-## Quick Start
+1. 关闭正在运行的 SolidWorks。
+2. 以管理员身份运行 `scripts\one_click_mount.bat`。
+3. 脚本依次执行：编译 Release/x64 版本、注销旧 COM 组件、注册新 DLL、写入 SolidWorks 插件注册表项、启动 SolidWorks。
+4. 在 SolidWorks 中选择 **工具 > 插件**，勾选 `SWAddinDemo`。
+5. 打开任意零件、装配体或工程图文档，功能区出现 **AI Plugin Demo** 选项卡。
 
-### Option 1: Using Visual Studio (Recommended)
+### 方式二：手动构建
 
-1. Open `SWAddinDemo.sln` in Visual Studio
-2. Set configuration to **Release** and platform to **x64**
-3. Build the solution (Ctrl+Shift+B)
-4. Open a command prompt as Administrator
-5. Run: `scripts\register.bat`
-6. Launch SolidWorks
-7. Go to **Tools > Add-ins**
-8. Check **SWAddinDemo** in the list
-9. The **"AI Plugin Demo"** tab should appear in the CommandManager
-
-### Option 2: Using the Debug Launch Script
-
-1. Open `SWAddinDemo.sln` in Visual Studio and build once
-2. Run `scripts\debug-launch.bat` as Administrator
-3. Follow the on-screen instructions to attach the debugger
-
-## How It Works
-
-### Add-in Lifecycle
-
-```
-SolidWorks starts
-    ↓
-Scans registry for COM classes implementing ISwAddin
-    ↓
-Shows add-in in Tools > Add-ins list
-    ↓
-User enables add-in (or auto-loads if previously enabled)
-    ↓
-SolidWorks calls ConnectToSW(ISldWorks app, int cookie)
-    ↓
-Add-in registers itself with SetAddinCallbackInfo2()
-    ↓
-Creates CommandGroup via ICommandManager.CreateCommandGroup2()
-    ↓
-Adds buttons via ICommandGroup.AddCommandItem2()
-    ↓
-Activates group via ICommandGroup.Activate()
-    ↓
-Creates CommandTabs via ICommandManager.AddCommandTab()
-    ↓
-Adds buttons to tabs via ICommandTabBox.AddCommands()
-    ↓
-[User clicks button → SolidWorks calls the registered callback method]
-    ↓
-SolidWorks exits or user disables add-in
-    ↓
-SolidWorks calls DisconnectFromSW()
-    ↓
-Add-in cleans up COM objects and resources
+```bash
+dotnet build src/SWAddinDemo/SWAddinDemo.csproj -c Release -p:Platform=x64
+scripts\register.bat
 ```
 
-### CommandManager API Sequence
+`register.bat` 需要管理员权限。
 
-The correct initialization order is critical:
+### 指定 SolidWorks 安装目录
 
-1. **Get CommandManager**: `_swApp.CommandManager`
-2. **Create CommandGroup**: `cmdMgr.CreateCommandGroup2(groupId, title, tooltip, hint, pos, ignorePrev, ref err)`
-3. **Add Command Items**: `cmdGroup.AddCommandItem2(name, id, tooltip, hint, imageIdx, callback, enableFn, cmdType, menuPos)`
-4. **Activate Group**: `cmdGroup.Activate()`
-5. **Create Tab**: `cmdMgr.AddCommandTab(docType, tabTitle)`
-6. **Create Tab Box**: `tab.AddCommandTabBox()`
-7. **Add Commands to Box**: `tabBox.AddCommands(ids, styles)`
+项目通过 `SolidWorksInstallDir` 属性定位 Interop DLL，默认值为 `E:\SW2022\SOLIDWORKS`。在其他机器上构建时覆盖它：
 
-### COM Registration
-
-The add-in is registered as a COM component using:
-
-```batch
-regasm.exe SWAddinDemo.dll /codebase /tlb
+```bash
+dotnet build src/SWAddinDemo/SWAddinDemo.csproj -c Release -p:Platform=x64 -p:SolidWorksInstallDir="C:\Program Files\SOLIDWORKS Corp\SOLIDWORKS 2022"
 ```
 
-This creates registry entries at:
-- `HKCR\CLSID\{5FBE0ABE-5E00-4726-8B8D-1B181558A93C}` - The COM class
-- `HKCR\SWAddinDemo.SwAddin` - The ProgId
-- `HKLM\SOFTWARE\SolidWorks\AddIns\{5FBE0ABE-5E00-4726-8B8D-1B181558A93C}` - SolidWorks add-in registration
+也可以把 `lib\` 目录里的 Interop DLL 复制到目标机器后修改项目引用。
 
-## Debugging
+## 添加按钮
 
-### Method 1: Attach to Process
+添加一个新按钮需要四步。
 
-1. Build the project in Visual Studio (Debug configuration)
-2. Register the DLL: `scripts\register.bat`
-3. Launch SolidWorks
-4. In Visual Studio: **Debug > Attach to Process** > select `SLDWORKS.exe`
-5. Set breakpoints in the add-in code
-6. Enable the add-in in SolidWorks
+### 1. 写回调方法
 
-### Method 2: Debug Launch Script
+在 `SwAddin.cs` 中添加方法。方法必须是 `public`、无参、返回 `void`：
 
-Run `scripts\debug-launch.bat` as Administrator. It will:
-1. Build the project
-2. Register the DLL
-3. Launch SolidWorks
-4. Show instructions for attaching the debugger
-
-### Log File
-
-The add-in writes detailed logs to:
-```
-%ProgramData%\SWAddinDemo\log.txt
+```csharp
+public void OnMyNewButtonClick()
+{
+    MessageBox.Show("按钮已触发");
+}
 ```
 
-Check this file if the add-in doesn't load or buttons don't appear.
+### 2. 注册命令项
 
-## Troubleshooting
+在 `CommandManagerSetup.cs` 的 `AddCommandItems()` 中添加：
 
-### Add-in doesn't appear in Tools > Add-ins
+```csharp
+// 参数顺序：(名称, 位置, 状态栏提示, 悬浮提示, 图标索引, 回调, 启用方法, UserID, 按钮类型)
+int itemIndex = _cmdGroup.AddCommandItem2(
+    "My New Button",
+    1,
+    "状态栏提示",
+    "悬浮提示",
+    0,
+    "OnMyNewButtonClick",
+    "",
+    0,
+    (int)(swCommandItemType_e.swToolbarItem | swCommandItemType_e.swMenuItem));
+```
 
-1. Make sure the DLL is registered: `regasm SWAddinDemo.dll /codebase`
-2. Check that you're using the x64 build
-3. Verify .NET Framework 4.8 is installed
-4. Check the registry: `HKCR\SWAddinDemo.SwAddin` should exist
+`AddCommandItem2` 的返回值是组内索引。用这个索引调用 `get_CommandID(itemIndex)` 拿到 SolidWorks 分配的真实命令 ID。
 
-### Tab doesn't appear after enabling
+### 3. 把命令加入选项卡
 
-1. Check the log file: `%ProgramData%\SWAddinDemo\log.txt`
-2. Look for errors in `CreateCommandGroup2` or `Activate`
-3. Known issue: SolidWorks 2022 SP5 may throw AccessViolationException on `Activate()`
-4. Try restarting SolidWorks after enabling the add-in
+在 `TabManager.cs` 的 `CreateTab()` 中，把新按钮的命令 ID 加入 `commandIds` 数组：
 
-### Button click doesn't work
+```csharp
+int[] commandIds = new int[] { existingButtonId, newButtonId };
+```
 
-1. Make sure `OnSampleButtonClick` is a public method on the `SwAddin` class
-2. Check that the callback name in `AddCommandItem2` matches exactly
-3. Check the log file for errors
+图标条按按钮数量生成。按钮增加一个，`CreateIconStrip()` 的图标条带数量相应增加。
 
-### AccessViolationException on Activate()
+### 4. 重新构建并注册
 
-This is a known issue in SolidWorks 2022 SP5. The add-in handles this with a fallback mechanism. If it still fails:
-1. Try cleaning SolidWorks cache: delete `%APPDATA%\SolidWorks\*.cui` files
-2. Restart SolidWorks
-3. Try a different SolidWorks version/SP
+```bash
+dotnet build src/SWAddinDemo/SWAddinDemo.csproj -c Release -p:Platform=x64
+scripts\one_click_mount.bat
+```
 
-## Compatibility
+## 验证挂载是否成功
 
-| SolidWorks Version | Status |
+查看日志：
+
+```bash
+type %ProgramData%\SWAddinDemo\log.txt
+```
+
+一次成功的加载包含以下关键行：
+
+```
+AddCommandItem2: itemIndex=0
+Resolved command ID for itemIndex=0: 41678
+Creating tab 'AI Plugin Demo' for document type 1...
+AddCommands result: True
+SWAddin.ConnectToSW: Completed successfully
+```
+
+三种文档类型（零件=1、装配体=2、工程图=3）都要出现 `AddCommands result: True`。点击按钮后应出现 `SampleCommand.OnSampleButtonClick invoked` 和 `completed successfully`。
+
+调试断点：Visual Studio → **调试 > 附加到进程** → 选择 `SLDWORKS.exe`。
+
+## 关键约束
+
+| 约束 | 说明 |
 |---|---|
-| 2019 | Should work |
-| 2020 | Should work |
-| 2021 | Should work |
-| 2022 | Works (with AccessViolationException handling) |
-| 2023 | Should work |
-| 2024 | Should work |
+| `AddCommandItem2` 第 8/9 参数 | 第 8 位是 `UserID`，不用时传 `0`；第 9 位才是 `swCommandItemType_e` 按钮类型。传反会导致按钮类型失效 |
+| `get_CommandID` 的参数 | 接收 `AddCommandItem2` 返回的组内索引，不是 `UserID` |
+| 回调方法签名 | `public`、无参、返回 `void`；返回 `int` 会导致点击无响应且不报错 |
+| 回调方法名 | 只写纯方法名，例如 `"OnMyNewButtonClick"`；加类名前缀会导致回调找不到 |
+| `HasToolbar` | 必须为 `true`；设为 `false` 时选项卡完全不显示，且日志无错误 |
+| 选项卡重建 | 每次启动先删后建名为 `AI Plugin Demo` 的选项卡，避免按钮重复。只删本插件名字的选项卡，不碰用户其他选项卡 |
+| 初始化失败 | `SetAddinCallbackInfo2` 或 `Initialize` 返回 `false` 时，`ConnectToSW` 返回 `false`，不对外报告加载成功 |
+| 批处理换行 | 所有 `.bat` 文件使用 CRLF 换行，LF 会导致脚本乱码 |
 
-## Interop DLLs
+## 已知问题与修复记录
 
-The `lib/` directory contains SolidWorks Interop DLLs for development. These are the type libraries that define the COM interfaces. They are:
+| # | 问题 | 处理方式 |
+|---|---|---|
+| 1 | Interop DLL `Private=false` 导致 GAC 旧版优先加载，报 `Method not found` | 改为 `Private=true` 并关闭 `EmbedInteropTypes` |
+| 2 | 复用已有选项卡导致每次重启按钮翻倍 | 按选项卡名称先删后建 |
+| 3 | `AddCommandItem2` 参数顺序错误 | 第 8 位传 `UserID=0`，第 9 位传按钮类型 |
+| 4 | `get_CommandID` 硬编码传 `0` | 改用 `AddCommandItem2` 返回的索引 |
+| 5 | 初始化失败仍返回加载成功 | `ConnectToSW` 检查返回值，失败返回 `false` |
+| 6 | `CreateTabs` 返回值被丢弃 | 统计成功数，全部失败时初始化失败 |
+| 7 | 一键挂载脚本漏写 SolidWorks 插件注册表项 | 补上三个 `reg add` 命令 |
+| 8 | 卸载脚本漏删注册表项 | 补上 `reg delete` |
+| 9 | Interop DLL 路径写死为本机目录 | 改用 `SolidWorksInstallDir` 属性，构建时可覆盖 |
 
-- `SolidWorks.Interop.sldworks.dll` - Main SolidWorks API
-- `SolidWorks.Interop.swconst.dll` - Constants and enumerations
-- `SolidWorks.Interop.swpublished.dll` - Published interfaces (ISwAddin)
+更多 API 细节和踩坑记录见 `docs/SolidWorks插件CommandTab开发指南.md`。
 
-**Note**: These DLLs are version-specific. If you experience issues, copy the interop DLLs from your own SolidWorks installation:
-```
-C:\Program Files\SOLIDWORKS Corp\SOLIDWORKS\api\redist\
-```
+## 兼容性
 
-## Adding New Features
+| SolidWorks 版本 | 状态 |
+|---|---|
+| 2019 – 2021 | 预计兼容，未逐版本验证 |
+| 2022 | 已验证 |
+| 2023 – 2024 | 预计兼容，未逐版本验证 |
 
-To add a new button:
+## 许可证
 
-1. Define a new constant ID in `CommandManagerSetup.cs`:
-   ```csharp
-   private const int NewButtonId = 1;
-   ```
-
-2. Add the command item in `AddCommandItems()`:
-   ```csharp
-   _cmdGroup.AddCommandItem2("New Button", NewButtonId, ...);
-   ```
-
-3. Add the callback method in `SwAddin.cs`:
-   ```csharp
-   public void OnNewButtonClick() { ... }
-   ```
-
-4. Add the button ID to the tab in `TabManager.cs`:
-   ```csharp
-   int[] commandIds = new int[] { SampleButtonId, NewButtonId };
-   ```
-
-## License
-
-This project is provided as a demo/reference implementation.
+本项目作为插件开发脚手架和参考实现提供。
