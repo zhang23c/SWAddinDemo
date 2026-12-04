@@ -1,95 +1,115 @@
 @echo off
-REM ============================================================
-REM SolidWorks Add-in COM Registration Script
-REM ============================================================
-REM This script registers the SWAddinDemo DLL as a COM component
-REM so that SolidWorks can discover and load it.
-REM
-REM Run this script as Administrator.
-REM ============================================================
+chcp 65001 >nul 2>&1
+setlocal enabledelayedexpansion
 
 echo.
 echo ============================================================
-echo  SWAddinDemo - COM Registration
+echo   SWAddinDemo - Register
+echo   Build -^> COM Register -^> Registry -^> Launch
 echo ============================================================
 echo.
 
-REM Check for administrator privileges
+set "PROJECT_DIR=%~dp0.."
+set "PROJ_FILE=%PROJECT_DIR%\src\SWAddinDemo\SWAddinDemo.csproj"
+set "DLL_PATH=%PROJECT_DIR%\bin\Release\SWAddinDemo.dll"
+set "REGASM=%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\regasm.exe"
+set "CLSID={5FBE0ABE-5E00-4726-8B8D-1B181558A93C}"
+set "LOG_FILE=%ProgramData%\SWAddinDemo\log.txt"
+
+echo [1/6] Checking administrator privileges...
 net session >nul 2>&1
 if %errorLevel% neq 0 (
-    echo [ERROR] This script requires Administrator privileges.
-    echo         Right-click and select "Run as administrator".
+    echo   [ERROR] Administrator privileges required.
+    echo   Right-click this file and select "Run as administrator".
     echo.
     pause
     exit /b 1
 )
-
-REM Set paths
-set DLL_PATH=%~dp0..\bin\Release\SWAddinDemo.dll
-set REGASM=%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\regasm.exe
-
-REM Check if DLL exists
-if not exist "%DLL_PATH%" (
-    echo [ERROR] DLL not found: %DLL_PATH%
-    echo         Please build the project first (Release configuration, x64).
-    echo.
-    pause
-    exit /b 1
-)
-
-REM Check if regasm exists
-if not exist "%REGASM%" (
-    echo [ERROR] regasm.exe not found at: %REGASM%
-    echo         Please install .NET Framework 4.8.
-    echo.
-    pause
-    exit /b 1
-)
-
-echo Registering: %DLL_PATH%
-echo Using:       %REGASM%
+echo   OK.
 echo.
 
-REM Register with /codebase flag
-REM /codebase: Registers the assembly in the COM+ component registry
-REM            and adds a Codebase entry pointing to the DLL location
-REM /tlb:      Generates and registers a type library
-"%REGASM%" "%DLL_PATH%" /codebase /tlb
-
+echo [2/6] Checking SolidWorks process...
+tasklist /fi "imagename eq SLDWORKS.exe" 2>nul | find /i "SLDWORKS.exe" >nul
 if %errorLevel% equ 0 (
-    echo.
-    echo ============================================================
-    echo  Registration SUCCESSFUL!
-    echo ============================================================
-    echo.
-
-    REM Write SolidWorks Add-in registry keys so it appears in the Add-ins dialog
-    echo Writing SolidWorks Add-in registry keys...
-    reg add "HKLM\SOFTWARE\SolidWorks\Addins\{5FBE0ABE-5E00-4726-8B8D-1B181558A93C}" /ve /t REG_DWORD /d 0 /f
-    reg add "HKLM\SOFTWARE\SolidWorks\Addins\{5FBE0ABE-5E00-4726-8B8D-1B181558A93C}" /v "Description" /t REG_SZ /d "SWAddinDemo" /f
-    reg add "HKLM\SOFTWARE\SolidWorks\Addins\{5FBE0ABE-5E00-4726-8B8D-1B181558A93C}" /v "Title" /t REG_SZ /d "AI Plugin Demo" /f
-    echo.
-    echo  Registry keys written successfully.
-    echo.
-    echo  The add-in is now registered. You can:
-    echo    1. Launch SolidWorks
-    echo    2. Go to Tools ^> Add-ins
-    echo    3. Find "SWAddinDemo" in the list
-    echo    4. Check the box to enable it
-    echo.
-    echo  The "AI Plugin Demo" tab should appear in the CommandManager.
-    echo.
-) else (
-    echo.
-    echo ============================================================
-    echo  Registration FAILED! (Error code: %errorLevel%)
-    echo ============================================================
-    echo.
-    echo  Common fixes:
-    echo    - Make sure you're running as Administrator
-    echo    - Make sure the DLL is built for x64
-    echo    - Make sure .NET Framework 4.8 is installed
-    echo.
+    echo   [WARNING] SolidWorks is running and may lock the DLL.
+    echo   Close SolidWorks now, then press any key to continue.
+    pause >nul
 )
+echo   OK.
+echo.
 
+echo [3/6] Checking build tools...
+where dotnet >nul 2>&1
+if %errorLevel% neq 0 (
+    echo   [ERROR] dotnet CLI not found.
+    echo.
+    pause
+    exit /b 1
+)
+if not exist "%REGASM%" (
+    echo   [ERROR] regasm.exe not found: %REGASM%
+    echo   Install .NET Framework 4.8.
+    echo.
+    pause
+    exit /b 1
+)
+echo   OK.
+echo.
+
+echo [4/6] Building latest code (Release / x64)...
+dotnet build "%PROJ_FILE%" -c Release -p:Platform=x64 --nologo --verbosity quiet
+if %errorLevel% neq 0 (
+    echo   [ERROR] Build failed.
+    echo.
+    pause
+    exit /b 1
+)
+if not exist "%DLL_PATH%" (
+    echo   [ERROR] DLL not found: %DLL_PATH%
+    echo.
+    pause
+    exit /b 1
+)
+echo   Build OK.
+echo.
+
+echo [5/6] Registering COM component...
+if exist "%DLL_PATH%" "%REGASM%" "%DLL_PATH%" /unregister >nul 2>&1
+REM Clear stale registrations pointing to an old DLL path.
+reg delete "HKCR\CLSID\%CLSID%" /f >nul 2>&1
+reg delete "HKCR\SWAddinDemo.SwAddin" /f >nul 2>&1
+"%REGASM%" "%DLL_PATH%" /codebase /tlb
+if %errorLevel% neq 0 (
+    echo   [ERROR] COM registration failed.
+    echo.
+    pause
+    exit /b 1
+)
+echo   COM registered.
+echo.
+
+echo [6/6] Writing SolidWorks Add-ins registry keys...
+reg add "HKLM\SOFTWARE\SolidWorks\Addins\%CLSID%" /ve /t REG_DWORD /d 0 /f >nul
+reg add "HKLM\SOFTWARE\SolidWorks\Addins\%CLSID%" /v "Description" /t REG_SZ /d "SWAddinDemo" /f >nul
+reg add "HKLM\SOFTWARE\SolidWorks\Addins\%CLSID%" /v "Title" /t REG_SZ /d "AI Plugin Demo" /f >nul
+echo   Registry keys written.
+echo.
+
+echo ============================================================
+echo   REGISTRATION COMPLETE!
+echo ============================================================
+echo.
+echo   1. In SolidWorks: Tools ^> Add-ins ^> check SWAddinDemo
+echo   2. Open a Part / Assembly / Drawing
+echo   3. Find the "AI Plugin Demo" tab
+echo   4. Click "Test Button"
+echo.
+if exist "%LOG_FILE%" (
+    echo   Log file: %LOG_FILE%
+    echo   Last 8 lines:
+    powershell -NoProfile -Command "Get-Content '%LOG_FILE%' -Tail 8"
+) else (
+    echo   [INFO] Log file not created yet. It appears after SW loads the add-in.
+)
+echo.
 pause
