@@ -37,6 +37,7 @@ namespace SWAddinDemo.Core
                 {
                     // 回调没注册成功，按钮点击不会触发，不能对外报告加载成功。
                     Logger.LogError("SetAddinCallbackInfo2 failed");
+                    CleanupAfterFailedConnect();
                     return false;
                 }
 
@@ -46,8 +47,7 @@ namespace SWAddinDemo.Core
                 if (!cmdResult)
                 {
                     Logger.LogError("CommandManager initialization failed");
-                    _cmdManagerSetup.Dispose();
-                    _cmdManagerSetup = null;
+                    CleanupAfterFailedConnect();
                     return false;
                 }
 
@@ -59,8 +59,31 @@ namespace SWAddinDemo.Core
             catch (Exception ex)
             {
                 Logger.LogError("SWAddin.ConnectToSW failed", ex);
+                CleanupAfterFailedConnect();
                 return false;
             }
+        }
+
+        /// <summary>
+        /// 初始化失败时统一清理插件自己创建的对象。
+        /// _swApp 由 SolidWorks 传入，所有权属于 SolidWorks，插件不释放。
+        /// </summary>
+        private void CleanupAfterFailedConnect()
+        {
+            try
+            {
+                if (_cmdManagerSetup != null)
+                {
+                    _cmdManagerSetup.Dispose();
+                    _cmdManagerSetup = null;
+                }
+            }
+            catch (Exception ex)
+            {
+                Logger.LogError("CommandManager cleanup failed", ex);
+            }
+
+            _sampleCommand = null;
         }
 
         public bool DisconnectFromSW()
