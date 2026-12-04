@@ -30,7 +30,8 @@ namespace SWAddinDemo.Commands
             (int)swDocumentTypes_e.swDocDRAWING
         };
 
-        private int _sampleButtonCommandId = -1;
+        private int _sampleButtonItemIndex = -1;   // AddCommandItem2 返回的组内索引
+        private int _sampleButtonCommandId = -1;   // get_CommandID 返回的真实 CommandID
         private bool _disposed = false;
         private string _smallIconPath;
         private string _largeIconPath;
@@ -76,8 +77,22 @@ namespace SWAddinDemo.Commands
                     return false;
                 }
 
-                ResolveCommandIds();
-                CreateTabs();
+                if (!ResolveCommandIds())
+                {
+                    Logger.LogError("Failed to resolve command ID");
+                    return false;
+                }
+
+                int tabSuccessCount = CreateTabs();
+                if (tabSuccessCount == 0)
+                {
+                    Logger.LogError("Failed to create tabs for all document types");
+                    return false;
+                }
+                if (tabSuccessCount < AllDocTypes.Length)
+                {
+                    Logger.Log($"CreateTabs partial success: {tabSuccessCount}/{AllDocTypes.Length}");
+                }
 
                 Logger.Log("CommandManagerSetup.Initialize: Completed successfully");
                 return true;
@@ -212,14 +227,25 @@ namespace SWAddinDemo.Commands
         {
             try
             {
+                // Sign: (Name, Position, HintString, ToolTip, ImageListIndex,
+                //        CallbackFunction, EnableMethod, UserID, MenuTBOption)
+                // UserID 是自定义 ID（0 = 不用）；按钮类型在最后的 MenuTBOption。
                 int cmdIndex = _cmdGroup.AddCommandItem2(
-                    "Test Button", SampleButtonIndex, "Click to test the add-in",
-                    "Test the SolidWorks add-in functionality", 0,
-                    SampleButtonCallback, "",
-                    (int)(swCommandItemType_e.swToolbarItem | swCommandItemType_e.swMenuItem), 0);
+                    "Test Button",
+                    SampleButtonIndex,
+                    "Click to test the add-in",
+                    "Test the SolidWorks add-in functionality",
+                    0,
+                    SampleButtonCallback,
+                    "",
+                    0,
+                    (int)(swCommandItemType_e.swToolbarItem | swCommandItemType_e.swMenuItem));
 
-                Logger.Log($"AddCommandItem2: cmdIndex={cmdIndex}");
-                return cmdIndex >= 0;
+                Logger.Log($"AddCommandItem2: itemIndex={cmdIndex}");
+                if (cmdIndex < 0) return false;
+
+                _sampleButtonItemIndex = cmdIndex;
+                return true;
             }
             catch (Exception ex)
             {
@@ -243,63 +269,78 @@ namespace SWAddinDemo.Commands
             }
         }
 
-        private void ResolveCommandIds()
+        private bool ResolveCommandIds()
         {
             try
             {
-                _sampleButtonCommandId = _cmdGroup.get_CommandID(SampleButtonIndex);
-                Logger.Log($"Resolved command ID for button {SampleButtonIndex}: {_sampleButtonCommandId}");
+                // get_CommandID 接收的是 AddCommandItem2 返回的 itemIndex，不是 UserID。
+                if (_sampleButtonItemIndex < 0)
+                {
+                    Logger.LogError("No item index from AddCommandItem2");
+                    return false;
+                }
+
+                _sampleButtonCommandId = _cmdGroup.get_CommandID(_sampleButtonItemIndex);
+                Logger.Log($"Resolved command ID for itemIndex={_sampleButtonItemIndex}: {_sampleButtonCommandId}");
+                return _sampleButtonCommandId >= 0;
             }
             catch (Exception ex)
             {
                 Logger.LogError("ResolveCommandIds failed", ex);
+                return false;
             }
         }
 
-        private bool CreateTabs()
+        private int CreateTabs()
         {
+            int successCount = 0;
             try
             {
                 if (_sampleButtonCommandId < 0)
                 {
                     Logger.LogError("Cannot create tabs: command ID not resolved");
-                    return false;
+                    return 0;
                 }
 
-                bool anySuccess = false;
                 foreach (int docType in AllDocTypes)
                 {
                     if (EnsureTabExists(_cmdMgr, _sampleButtonCommandId, TabTitle, docType))
-                        anySuccess = true;
+                        successCount++;
+                    else
+                        Logger.LogError($"CreateTabs failed for docType={docType}");
                 }
-                return anySuccess;
+                return successCount;
             }
             catch (Exception ex)
             {
                 Logger.LogError("CreateTabs failed", ex);
-                return false;
+                return successCount;
             }
         }
 
         private bool EnsureTabExists(ICommandManager cmdMgr, int commandId, string tabTitle, int docType)
         {
+            // Always delete-then-recreate to avoid button duplication (指南4.3/13.9)
+            ICommandTab oldTab = null;
             try
             {
-                ICommandTab existingTab = cmdMgr.GetCommandTab(docType, tabTitle);
-                if (existingTab != null)
+                oldTab = cmdMgr.GetCommandTab(docType, tabTitle);
+                if (oldTab != null)
                 {
-                    Logger.Log($"Tab '{tabTitle}' already exists for docType={docType}, reusing");
-                    _tabManager.TrackTab(existingTab);
-                    return true;
+                    cmdMgr.RemoveCommandTab((CommandTab)oldTab);
+                    Logger.Log($"Removed existing tab '{tabTitle}' for docType={docType}");
                 }
-
-                return _tabManager.CreateTab(cmdMgr, commandId, tabTitle, docType);
             }
             catch (Exception ex)
             {
-                Logger.LogError($"EnsureTabExists failed for docType={docType}", ex);
-                return false;
+                Logger.Log($"RemoveExistingTab docType={docType}: {ex.Message}");
             }
+            finally
+            {
+                if (oldTab != null) Marshal.ReleaseComObject(oldTab);
+            }
+
+            return _tabManager.CreateTab(cmdMgr, commandId, tabTitle, docType);
         }
 
         public void Dispose()
