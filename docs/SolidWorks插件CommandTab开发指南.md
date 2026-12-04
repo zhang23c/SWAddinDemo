@@ -3,6 +3,18 @@
 > 适用于 SolidWorks 2019-2024，.NET Framework 4.8，C# Class Library。
 > 本指南覆盖从零到选项卡显示的全部 API 调用链和踩坑点。
 
+## 结论标注体系
+
+每条关键结论按以下三类标注，避免把某次调试结果当成通用规则：
+
+| 标记 | 含义 |
+|---|---|
+| `[官方规范]` | SolidWorks API Help 明确规定，可跨项目复用 |
+| `[项目实测]` | 在 SW2022 SP05 本项目中验证过，其他环境需重新验证 |
+| `[待验证]` | 推测性方案，尚未在本项目真机验证 |
+
+使用方式：看到 `[项目实测]` 的结论时，先确认自己的环境和本项目一致；看到 `[待验证]` 时，不要直接照抄到生产代码。
+
 ---
 
 ## 一、项目结构
@@ -32,7 +44,7 @@ using SolidWorks.Interop.swpublished;
 
 [ComVisible(true)]
 [Guid("你的固定GUID")]                              // 用 guidgen.exe 生成一次即可
-[ClassInterface(ClassInterfaceType.AutoDual)]       // ⚠️ 关键：必须是 AutoDual
+[ClassInterface(ClassInterfaceType.AutoDual)]       // [项目实测] 本项目验证方案，见下方说明
 [ProgId("YourNamespace.SwAddin")]
 public class SwAddin : ISwAddin
 ```
@@ -45,7 +57,7 @@ public class SwAddin : ISwAddin
 [ComDefaultInterface(typeof(ISwAddin))]
 ```
 
-**原因**：`AutoDual` 让 COM 运行时自动生成双接口，SW 的 QI（QueryInterface）能找到 `ISwAddin`。`None` + `ComDefaultInterface` 在某些版本下 COM 编组失败。
+**[项目实测]**：本项目在 SW2022 SP05 上使用 `AutoDual` 验证通过。`AutoDual` 让 COM 运行时自动生成双接口，SW 的 QI（QueryInterface）能找到 `ISwAddin`。`None` + `ComDefaultInterface` 在本项目早期调试中出现过 `InvalidCastException`。这是当前项目已验证方案，不是所有插件的强制要求。
 
 ---
 
@@ -178,12 +190,16 @@ foreach (int docType in docTypes)
 }
 ```
 
-> **⚠️ 不要复用已有 Tab**
+> **[项目实测] 本项目采用先删后建**
 >
-> 曾尝试用 `GetCommandTab` 复用已有 Tab 避免缓存问题，但复用后每次加载都会新增 `CommandTabBox`，
-> 导致按钮翻倍（5→10→15...）。`RemoveCommandTabBox` 也无法可靠清除旧容器。
+> 本项目在 SW2022 SP05 上实测：复用已有 Tab 时反复调用 `AddCommandTabBox()` 导致按钮翻倍（5→10→15...）。
+> 因此本项目选择先删后建，并且只删名为 `AI Plugin Demo` 的自有 Tab，不碰用户其他 Tab。
+> Tab 不可见的真正原因是 `HasToolbar = false`，不是先删后建。
 >
-> **正确做法**：始终先删后建（即上面的代码）。Tab 不可见的真正原因是 `HasToolbar = false`，不是先删后建。
+> **[官方规范] 复用 Tab 本身不是错误**。SolidWorks API 提供 `GetCommandTabBoxCount()`、`CommandTabBoxes()`、
+> `RemoveCommandTabBox()` 用于管理分组。按钮翻倍的根因是重复创建 Box 且未清理旧 Box，不是复用 Tab 本身。
+> 如果项目需要保留用户对选项卡的自定义布局，应走"复用 Tab + 检查并迁移 Box"路线，但这属于架构改造，
+> 需重新真机验证。当前项目未采用该路线。
 
 ### 4.4 创建 CommandGroup
 
@@ -560,7 +576,7 @@ reg query "HKLM\SOFTWARE\Classes\CLSID\{你的GUID}\InprocServer32"
 | 按钮点击无响应、无报错、无弹窗 | Callback 写了 `"ClassName.MethodName"` 格式 | 只写纯方法名 `"MethodName"`，不要加类名前缀 |
 | 按钮点击无响应、无报错、无弹窗 | Callback 返回类型是 `int` 而非 `void` | 改为 `public void OnClick()`，`int` 是给 EnableMethod 用的 |
 | `Method not found` 异常（如 `Get6`） | GAC 中有旧版 SW interop DLL 优先加载 | `.csproj` 中 interop 引用设为 `<Private>true</Private>` |
-| 每次重启后按钮翻倍 | 复用 Tab 时未清除旧 CommandTabBox | 复用前先遍历 `CommandTabBoxes` 并 `RemoveCommandTabBox` |
+| 每次重启后按钮翻倍 | 复用 Tab 时反复调用 `AddCommandTabBox()` 未清理旧 Box | [项目实测] 本项目先删后建自有 Tab；[待验证] 也可遍历 `CommandTabBoxes` 并 `RemoveCommandTabBox` 后重建 |
 | `_mainCmdGroup` / `_mainCommandIds` 始终为 null | 字段声明后未赋值 | CreateCommandGroup 成功后立即赋值 |
 
 ---
@@ -911,11 +927,13 @@ cmdGroup.HasMenu = true;
 
 **现象**：`RemoveCommandTab` + `AddCommandTab` 都成功，但新 Tab 不显示。
 
-**误诊**：曾认为是 SW 缓存机制导致，尝试改为复用已有 Tab。但复用后导致按钮翻倍（见 13.9）。
+**误诊**：曾认为是 SW 缓存机制导致，尝试改为复用已有 Tab。但该次尝试同时存在 Box 重复创建问题（见 13.9），不能据此判定复用 Tab 本身错误。
 
-**真正根因**：`HasToolbar = false`（见 13.1）。只要 `HasToolbar = true`，先删后建完全可靠。
+**[项目实测] 真正根因**：`HasToolbar = false`（见 13.1）。只要 `HasToolbar = true`，本项目采用的先删后建方案工作正常。
 
-**结论**：不要复用已有 Tab，始终先删后建。Tab 不可见时检查 `HasToolbar`。
+**[项目实测] 本项目的处理方式**：始终先删后建自有 Tab。这是本项目验证过的方案，不是所有插件的唯一正确做法。
+
+**[官方规范] 另一条路线**：复用已有 Tab 并用 `GetCommandTabBoxCount()` / `CommandTabBoxes()` / `RemoveCommandTabBox()` 管理分组，可以保留用户自定义布局。选择该路线需要重新真机验证。
 
 ### 13.3 批处理文件 LF 换行导致注册脚本乱码
 
@@ -1013,27 +1031,18 @@ public void OnProjectInfoClick()
 > ⚠️ 有些指南建议 "Private 设为 false"，这是**错误的**。开发阶段必须 `Private=true`，
 > 否则 GAC 中的旧版 interop 会被加载，导致 API 方法签名不匹配。
 
-### 13.9 复用已有 Tab 导致重复按钮
+### 13.9 复用已有 Tab 时按钮翻倍
 
 **现象**：每次重启 SolidWorks 后，选项卡中的按钮翻倍（5 个变 10 个、15 个...）。
 
-**根因**：复用已有 Tab 时，每次调用 `AddCommandTabBox()` 会创建新的按钮容器，旧容器中的按钮不会被清除。`RemoveCommandTabBox` 也无法可靠清除旧容器。
+**[项目实测] 根因**：复用已有 Tab 时反复调用 `AddCommandTabBox()`，每次都新建按钮容器，旧容器里的按钮没被清除。问题出在 Box 管理，不是 Tab 复用本身。
 
-**解决**：**不要复用已有 Tab**。始终先删后建：
+**[待验证] 另一种解法**：复用 Tab 后遍历 `CommandTabBoxes()`，对每个旧 Box 调 `RemoveCommandTabBox()` 再重建。本项目早期尝试未达预期，但未做完整回归测试，不能判定为无效。
 
-```csharp
-// ✅ 正确：先删后建
-CommandTab? oldTab = _cmdMgr.GetCommandTab(docType, tabTitle);
-if (oldTab != null)
-{
-    _cmdMgr.RemoveCommandTab(oldTab);
-    Marshal.ReleaseComObject(oldTab);
-}
-CommandTab? cmdTab = _cmdMgr.AddCommandTab(docType, tabTitle);
-```
+**[项目实测] 本项目采用的解法**：始终先删后建自有 Tab，只删名为 `AI Plugin Demo` 的 Tab。当前项目用这个方案在 SW2022 SP05 上验证通过。代价是用户对该 Tab 的自定义布局不会保留。
 
 > Tab 不可见的真正原因是 `HasToolbar = false`（见 13.1），不是先删后建。
-> 只要 `HasToolbar = true`，先删后建的方案完全可靠。
+> 本项目的结论是"本项目验证有效"，不是"所有项目必须如此"。
 
 ---
 
