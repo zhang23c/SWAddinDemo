@@ -33,10 +33,23 @@ namespace SWAddinDemo.Core
 
                 bool registered = _swApp.SetAddinCallbackInfo2(0L, this, _addinCookie);
                 Logger.Log($"SetAddinCallbackInfo2 result: {registered}");
+                if (!registered)
+                {
+                    // 回调没注册成功，按钮点击不会触发，不能对外报告加载成功。
+                    Logger.LogError("SetAddinCallbackInfo2 failed");
+                    return false;
+                }
 
                 _cmdManagerSetup = new CommandManagerSetup(_swApp, _addinCookie);
                 bool cmdResult = _cmdManagerSetup.Initialize();
                 Logger.Log($"CommandManagerSetup.Initialize result: {cmdResult}");
+                if (!cmdResult)
+                {
+                    Logger.LogError("CommandManager initialization failed");
+                    _cmdManagerSetup.Dispose();
+                    _cmdManagerSetup = null;
+                    return false;
+                }
 
                 _sampleCommand = new SampleCommand(_swApp);
 
