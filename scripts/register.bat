@@ -56,8 +56,37 @@ if not exist "%REGASM%" (
 echo   OK.
 echo.
 
-echo [4/6] Building latest code (Release / x64)...
-dotnet build "%PROJ_FILE%" -c Release -p:Platform=x64 --nologo --verbosity quiet
+echo [4/6] Detecting SolidWorks install directory...
+set "SW_DIR=%SOLIDWORKS_INSTALL_DIR%"
+if not defined SW_DIR (
+    for %%d in (
+        "%ProgramFiles%\SOLIDWORKS Corp\SOLIDWORKS"
+        "%ProgramFiles%\SOLIDWORKS Corp\SOLIDWORKS 2024"
+        "%ProgramFiles%\SOLIDWORKS Corp\SOLIDWORKS 2023"
+        "%ProgramFiles%\SOLIDWORKS Corp\SOLIDWORKS 2022"
+        "%ProgramFiles%\SOLIDWORKS Corp\SOLIDWORKS 2021"
+        "E:\SW2022\SOLIDWORKS"
+    ) do (
+        if exist "%%~d\api\redist\SolidWorks.Interop.sldworks.dll" (
+            set "SW_DIR=%%~d"
+            goto :sw_found
+        )
+    )
+)
+:sw_found
+if defined SW_DIR (
+    echo   Found: !SW_DIR!
+    set "SW_PROP=-p:SolidWorksInstallDir=!SW_DIR!"
+) else (
+    echo   [WARNING] SolidWorks install directory not found.
+    echo   Build will use the csproj default (E:\SW2022\SOLIDWORKS).
+    echo   Set SOLIDWORKS_INSTALL_DIR or pass -p:SolidWorksInstallDir manually.
+    set "SW_PROP="
+)
+echo.
+
+echo Building latest code (Release / x64)...
+dotnet build "%PROJ_FILE%" -c Release -p:Platform=x64 !SW_PROP! --nologo --verbosity quiet
 if %errorLevel% neq 0 (
     echo   [ERROR] Build failed.
     echo.
