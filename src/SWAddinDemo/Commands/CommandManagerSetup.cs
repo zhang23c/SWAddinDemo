@@ -329,7 +329,8 @@ namespace SWAddinDemo.Commands
 
                 foreach (int docType in AllDocTypes)
                 {
-                    if (EnsureTabExists(_cmdMgr, _sampleButtonCommandId, TabTitle, docType))
+                    // 旧 Tab 已在 Initialize 的 RemoveExistingTabs 中统一清理，这里只创建。
+                    if (_tabManager.CreateTab(_cmdMgr, _sampleButtonCommandId, TabTitle, docType))
                         successCount++;
                     else
                         Logger.LogError($"CreateTabs failed for docType={docType}");
@@ -341,31 +342,6 @@ namespace SWAddinDemo.Commands
                 Logger.LogError("CreateTabs failed", ex);
                 return successCount;
             }
-        }
-
-        private bool EnsureTabExists(ICommandManager cmdMgr, int commandId, string tabTitle, int docType)
-        {
-            // Always delete-then-recreate to avoid button duplication (指南4.3/13.9)
-            ICommandTab oldTab = null;
-            try
-            {
-                oldTab = cmdMgr.GetCommandTab(docType, tabTitle);
-                if (oldTab != null)
-                {
-                    cmdMgr.RemoveCommandTab((CommandTab)oldTab);
-                    Logger.Log($"Removed existing tab '{tabTitle}' for docType={docType}");
-                }
-            }
-            catch (Exception ex)
-            {
-                Logger.Log($"RemoveExistingTab docType={docType}: {ex.Message}");
-            }
-            finally
-            {
-                if (oldTab != null) Marshal.ReleaseComObject(oldTab);
-            }
-
-            return _tabManager.CreateTab(cmdMgr, commandId, tabTitle, docType);
         }
 
         public void Dispose()
