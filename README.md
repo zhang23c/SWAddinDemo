@@ -155,6 +155,53 @@ SWAddin.ConnectToSW: Completed successfully
 | 初始化失败 | `SetAddinCallbackInfo2` 或 `Initialize` 返回 `false` 时，`ConnectToSW` 返回 `false`，不对外报告加载成功 |
 | 批处理换行 | 所有 `.bat` 文件使用 CRLF 换行，LF 会导致脚本乱码 |
 
+## 改造成新插件
+
+本项目是一个单按钮示例。用它创建新插件时，按下面清单逐项改，不要漏项。
+
+### 1. 改身份常量
+
+这些值都是示例固定值，多个插件同时存在时必须唯一：
+
+| 文件 | 位置 | 示例值 | 说明 |
+|---|---|---|---|
+| `src/SWAddinDemo/Core/SwAddin.cs` | `[Guid(...)]` | `5FBE0ABE-...` | COM 类 CLSID，用 `guidgen.exe` 生成新值 |
+| `src/SWAddinDemo/Core/SwAddin.cs` | `[ProgId(...)]` | `SWAddinDemo.SwAddin` | ProgID，改成新插件名 |
+| `src/SWAddinDemo/Properties/AssemblyInfo.cs` | `[assembly: Guid(...)]` | `F7BF31B8-...` | 程序集 GUID，与上面的 CLSID 是两个不同的值，都要换 |
+| `src/SWAddinDemo/Commands/CommandManagerSetup.cs` | `CommandGroupId` | `98765` | 命令组 ID，与其他插件冲突会导致 `Activate` 失败 |
+| `src/SWAddinDemo/Commands/CommandManagerSetup.cs` | `CommandGroupName` / `TabTitle` | `SWAddinDemo` / `AI Plugin Demo` | 命令组名和选项卡名 |
+| `src/SWAddinDemo/SWAddinDemo.csproj` | `ProjectGuid` / `RootNamespace` / `AssemblyName` | `A1B2C3D4-...` / `SWAddinDemo` | 项目标识、命名空间、程序集名 |
+| `scripts/register.bat` | `CLSID` 变量 | `5FBE0ABE-...` | 必须与 `SwAddin.cs` 的 `[Guid]` 一致 |
+| `scripts/unregister.bat` | `CLSID` 变量 | `5FBE0ABE-...` | 同上 |
+
+改完 CLSID 后，`register.bat` 和 `unregister.bat` 里的 `CLSID` 必须同步更新，否则注册表写进去的是旧键。
+
+### 2. 改输出与显示名
+
+`register.bat` 里的 `Description` 和 `Title` 两个注册表值，以及 `DLL_PATH` 指向的 DLL 文件名，都要改成新插件的名字。
+
+### 3. 扩展按钮
+
+按「添加按钮」一节的四步操作。当前只验证过单按钮；多按钮场景需要自己补齐图标条带数量与 `commandIds` 数组，并重新真机验证。
+
+### 4. 换部署路径
+
+`register.bat` 会按以下顺序确定 SolidWorks 安装目录：
+
+1. 环境变量 `SOLIDWORKS_INSTALL_DIR`
+2. 常见安装路径自动探测（`Program Files` 下的 2021–2024 版本，以及 `E:\SW2022\SOLIDWORKS`）
+3. 都没找到时，用 `.csproj` 的默认值 `E:\SW2022\SOLIDWORKS`
+
+在新机器上优先设置环境变量，不要改脚本或项目文件。
+
+### 5. 重新验证
+
+改完身份常量后必须重新执行：管理员运行 `scripts\unregister.bat` 清理旧注册 → 管理员运行 `scripts\register.bat` → 检查 `%ProgramData%\SWAddinDemo\log.txt` 无报错 → 在零件、装配体、工程图三种文档中确认选项卡和按钮都出现。
+
+### 验证边界
+
+本项目只在 **SolidWorks 2022 SP05** 上做过真机验证。README 兼容性表中标注"预计兼容"的其他版本未实测，不得直接当作已验证结论。
+
 ## 已知问题与修复记录
 
 | # | 问题 | 处理方式 |
