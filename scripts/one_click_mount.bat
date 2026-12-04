@@ -119,7 +119,13 @@ echo   2. Open Part/Assembly/Drawing
 echo   3. Find AI Plugin Demo tab
 echo   4. Click Test Button
 echo.
-echo   Log: %LOG_FILE%
+if exist "%LOG_FILE%" (
+    echo   Log file: %LOG_FILE%
+    echo   Last 8 lines:
+    powershell -NoProfile -Command "Get-Content '%LOG_FILE%' -Tail 8"
+) else (
+    echo   [INFO] Log file not created yet. It appears after SW loads the add-in.
+)
 echo ============================================================
 echo.
 pause
