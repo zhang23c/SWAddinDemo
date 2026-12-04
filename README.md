@@ -9,8 +9,8 @@ SWAddinDemo 是一个 SolidWorks COM 插件示例，用来演示如何在 Comman
 - 一个测试按钮，点击后弹出消息框
 - 自动生成按钮图标（16×16 和 24×24 像素的 BMP 条带）
 - 文件日志，输出到 `%ProgramData%\SWAddinDemo\log.txt`
-- 一键挂载脚本：编译、注册、启动 SolidWorks
-- 卸载时清理 COM 注册和 SolidWorks 插件注册表项
+- 注册脚本一次完成编译、COM 注册和 SolidWorks 插件注册表写入
+- 注销脚本一次完成 COM 反注册、注册表和日志清理
 
 ## 环境要求
 
@@ -38,10 +38,8 @@ SWAddinDemo/
 │   ├── Utils/Logger.cs                    # 文件日志
 │   └── Properties/AssemblyInfo.cs         # COM 元数据
 ├── scripts/
-│   ├── one_click_mount.bat                # 编译 → 注册 → 启动 SolidWorks
-│   ├── one_click_uninstall.bat            # 反注册 → 删注册表 → 清日志
-│   ├── register.bat                       # 仅注册 COM 组件
-│   └── unregister.bat                     # 仅反注册 COM 组件
+│   ├── register.bat                       # 编译 → COM 注册 → 写注册表 → 启动 SolidWorks
+│   └── unregister.bat                     # COM 反注册 → 删注册表 → 清日志
 ├── lib/                                   # SolidWorks Interop DLL 备份
 └── docs/
     └── SolidWorks插件CommandTab开发指南.md  # API 签名、踩坑记录与完整模板
@@ -49,22 +47,19 @@ SWAddinDemo/
 
 ## 快速开始
 
-### 方式一：一键挂载
+### 注册插件
 
 1. 关闭正在运行的 SolidWorks。
-2. 以管理员身份运行 `scripts\one_click_mount.bat`。
-3. 脚本依次执行：编译 Release/x64 版本、注销旧 COM 组件、注册新 DLL、写入 SolidWorks 插件注册表项、启动 SolidWorks。
+2. 以管理员身份运行 `scripts\register.bat`。
+3. 脚本依次执行：编译 Release/x64 版本、清理旧 COM 注册、注册新 DLL、写入 SolidWorks 插件注册表项、启动 SolidWorks。
 4. 在 SolidWorks 中选择 **工具 > 插件**，勾选 `SWAddinDemo`。
 5. 打开任意零件、装配体或工程图文档，功能区出现 **AI Plugin Demo** 选项卡。
 
-### 方式二：手动构建
+脚本需要管理员权限，并在结束时输出日志最后 8 行。
 
-```bash
-dotnet build src/SWAddinDemo/SWAddinDemo.csproj -c Release -p:Platform=x64
-scripts\register.bat
-```
+### 注销插件
 
-`register.bat` 需要管理员权限。
+关闭 SolidWorks 后以管理员身份运行 `scripts\unregister.bat`。脚本会反注册 COM 组件、删除 `HKLM\SOFTWARE\SolidWorks\Addins` 与 COM 注册表项，并清理日志目录。
 
 ### 指定 SolidWorks 安装目录
 
@@ -123,10 +118,7 @@ int[] commandIds = new int[] { existingButtonId, newButtonId };
 
 ### 4. 重新构建并注册
 
-```bash
-dotnet build src/SWAddinDemo/SWAddinDemo.csproj -c Release -p:Platform=x64
-scripts\one_click_mount.bat
-```
+以管理员身份运行 `scripts\register.bat`。脚本会自行编译最新代码并完成注册。
 
 ## 验证挂载是否成功
 
@@ -173,7 +165,7 @@ SWAddin.ConnectToSW: Completed successfully
 | 4 | `get_CommandID` 硬编码传 `0` | 改用 `AddCommandItem2` 返回的索引 |
 | 5 | 初始化失败仍返回加载成功 | `ConnectToSW` 检查返回值，失败返回 `false` |
 | 6 | `CreateTabs` 返回值被丢弃 | 统计成功数，全部失败时初始化失败 |
-| 7 | 一键挂载脚本漏写 SolidWorks 插件注册表项 | 补上三个 `reg add` 命令 |
+| 7 | 注册脚本漏写 SolidWorks 插件注册表项 | `register.bat` 补上三个 `reg add` 命令 |
 | 8 | 卸载脚本漏删注册表项 | 补上 `reg delete` |
 | 9 | Interop DLL 路径写死为本机目录 | 改用 `SolidWorksInstallDir` 属性，构建时可覆盖 |
 
