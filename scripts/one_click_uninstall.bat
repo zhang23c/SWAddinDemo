@@ -12,7 +12,7 @@ set "DLL_PATH=%~dp0..\bin\Release\SWAddinDemo.dll"
 set "REGASM=%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\regasm.exe"
 set "LOG_DIR=%ProgramData%\SWAddinDemo"
 
-echo [0/3] Checking admin privileges...
+echo [0/4] Checking admin privileges...
 net session >nul 2>&1
 if %errorLevel% neq 0 (
     echo   [ERROR] Requires Administrator!
@@ -24,7 +24,7 @@ if %errorLevel% neq 0 (
 echo   OK.
 echo.
 
-echo [1/3] Checking SolidWorks...
+echo [1/4] Checking SolidWorks...
 tasklist /fi "imagename eq SLDWORKS.exe" 2>nul | find /i "SLDWORKS.exe" >nul
 if %errorLevel% equ 0 (
     echo   [WARNING] SolidWorks is running.
@@ -38,7 +38,7 @@ if %errorLevel% equ 0 (
     )
 )
 
-echo [2/3] Unregistering COM component...
+echo [2/4] Unregistering COM component...
 if exist "%REGASM%" (
     if exist "%DLL_PATH%" (
         "%REGASM%" "%DLL_PATH%" /unregister /tlb >nul 2>&1
@@ -51,7 +51,12 @@ if exist "%REGASM%" (
 )
 echo.
 
-echo [3/3] Cleaning up logs...
+echo [3/4] Removing SolidWorks Add-ins registry key...
+reg delete "HKLM\SOFTWARE\SolidWorks\Addins\{5FBE0ABE-5E00-4726-8B8D-1B181558A93C}" /f >nul 2>&1
+echo   Registry key removed.
+echo.
+
+echo [4/4] Cleaning up logs...
 if exist "%LOG_DIR%" (
     rd /s /q "%LOG_DIR%" 2>nul
     if exist "%LOG_DIR%" (
